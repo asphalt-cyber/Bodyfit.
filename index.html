@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BodyFit – AI Fitness Coach & Precision Nutrition</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            dark: '#050505',
+                            card: 'rgba(18, 18, 18, 0.7)',
+                            emerald: '#10b981',
+                            accent: '#34d399'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glass {
+            background: rgba(18, 18, 18, 0.65);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-panel {
+            background: rgba(15, 15, 15, 0.75);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .glow {
+            box-shadow: 0 0 40px -5px rgba(16, 185, 129, 0.15);
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.2); }
+            50% { box-shadow: 0 0 40px rgba(16, 185, 129, 0.5); }
+        }
+        .qr-animated-container {
+            animation: pulse-glow 3s infinite;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 9px; }
+        .hidden-view { display: none !important; }
+    </style>
+</head>
+<body class="bg-brand-dark text-white font-sans selection:bg-brand-emerald selection:text-black antialiased overflow-x-hidden">
+
+    <!-- ========================================== -->
+    <!--       PREMIUM ENHANCED PAYMENT MODAL       -->
+    <!-- ========================================== -->
+    <div id="payment-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md hidden-view p-4 overflow-y-auto">
+        <div class="glass-panel max-w-md w-full p-6 rounded-2xl border border-white/10 text-center relative glow my-4">
+            <button onclick="closePaymentModal()" class="absolute top-4 right-4 text-neutral-400 hover:text-white text-xl">&times;</button>
+            
+            <!-- Step 1: Scan & Pay Interface -->
+            <div id="payment-step-scan">
+                <div class="w-12 h-12 rounded-full bg-brand-emerald/10 text-brand-emerald flex items-center justify-center mx-auto mb-3 font-bold text-xl">₹</div>
+                <h3 class="text-xl font-bold tracking-tight mb-1" id="modal-tier-title">Upgrade Plan</h3>
+                <p class="text-xs text-brand-accent font-semibold mb-4" id="modal-tier-price">Amount Due</p>
+                
+                <!-- Phone-optimized QR setup input -->
+                <div id="qr-setup-container" class="mb-4 p-4 border border-dashed border-brand-emerald/30 bg-brand-emerald/5 rounded-xl relative">
+                    <input type="file" id="qr-loader-input" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="loadQrFromDevice(event)">
+                    <div class="text-xs text-brand-emerald font-medium">
+                        📲 Tap to Link your GPay QR Code Image
+                    </div>
+                </div>
+
+                <!-- Dynamic QR Code Container -->
+                <div id="qr-display-frame" class="hidden-view bg-white p-4 rounded-xl inline-block mb-4 qr-animated-container border border-brand-emerald/30">
+                    <img id="qr-code-img" src="" alt="Google Pay QR Code" class="w-44 h-44 mx-auto object-contain">
+                </div>
+                
+                <p class="text-xs text-neutral-300 mb-4">Scan this QR code using Google Pay or any UPI app.</p>
+                
+                <!-- Screenshot Upload Section -->
+                <div class="border border-dashed border-white/20 rounded-xl p-4 bg-white/[0.02] mb-5 relative">
+                    <input type="file" id="screenshot-input" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleScreenshotUpload(event)">
+                    <div id="upload-status-text" class="text-xs text-neutral-400">
+                        <span class="text-brand-emerald font-semibold block mb-1">📸 Upload Payment Screenshot</span>
+                        Tap to select payment verification image
+                    </div>
+                </div>
+
+                <button onclick="submitPaymentReceipt()" class="w-full py-3 rounded-xl bg-brand-emerald text-black font-bold text-xs tracking-wider uppercase hover:bg-brand-accent transition">Submit Verification Request</button>
+            </div>
+
+            <!-- Step 2: Verification Pending State -->
+            <div id="payment-step-pending" class="hidden-view py-6">
+                <div class="text-5xl mb-4 animate-pulse">⏳</div>
+                <h3 class="text-lg font-bold text-amber-400 mb-2">Payment Pending Verification</h3>
+                <p class="text-xs text-neutral-300 leading-relaxed mb-6 max-w-sm mx-auto">
+                    Your screenshot has been uploaded to the pipeline. The platform owner is manually confirming the token allocation. All premium systems will unlock instantly upon approval.
+                </p>
+                <div class="bg-white/5 border border-white/5 p-3 rounded-xl text-left text-xs mb-6">
+                    <div class="text-neutral-400">Account status: <span class="text-amber-400 font-mono font-bold">AWAITING_ADMIN_TRIGGER</span></div>
+                </div>
+                <button onclick="closePaymentModal()" class="w-full py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold hover:bg-white/10 transition">Return to Dashboard</button>
+            </div>
+
+            <!-- Step 3: Success Animation Container -->
+            <div id="payment-step-success" class="hidden-view py-6">
+                <div class="w-14 h-14 bg-brand-emerald/20 text-brand-emerald rounded-full flex items-center justify-center text-2xl mx-auto mb-4 animate-bounce">✓</div>
+                <h3 class="text-xl font-bold text-brand-emerald mb-2">Activation Successful!</h3>
+                <p class="text-xs text-neutral-300 mb-6">Your Premium Cluster Access has been granted by the platform owner.</p>
+                <button onclick="closePaymentModal()" class="w-full py-3 rounded-xl bg-brand-emerald text-black font-bold text-xs uppercase tracking-wider hover:bg-brand-accent transition">Enter Elite Workspace</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!--          LANDING PAGE MARKETING VIEW       -->
+    <!-- ========================================== -->
+    <div id="landing-view" class="min-h-screen flex flex-col justify-between">
+        <!-- Navigation -->
+        <nav class="fixed top-0 w-full z-50 glass border-b border-white/5 px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-emerald to-emerald-300 flex items-center justify-center font-bold text-black text-xl tracking-tighter">B</div>
+                <span class="text-xl font-bold tracking-tight">BodyFit</span>
+            </div>
+            <button onclick="launchApp()" class="px-5 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-brand-emerald transition">Launch Dashboard</button>
+        </nav>
+
+        <!-- Hero Section -->
+        <header class="relative pt-44 pb-20 px-6 max-w-7xl mx-auto flex flex-col items-center text-center flex-1 justify-center">
+            <div class="absolute top-20 w-[350px] md:w-[500px] h-[350px] md:h-[500px] bg-brand-emerald/10 rounded-full filter blur-[120px] -z-10"></div>
+            <h1 class="text-4xl md:text-7xl font-extrabold tracking-tight max-w-4xl mb-6 leading-tight">
+                Sculpt your body with <span class="bg-gradient-to-r from-brand-emerald to-emerald-400 bg-clip-text text-transparent">Precision AI</span>
+            </h1>
+            <p class="text-neutral-400 max-w-xl text-sm md:text-base mb-8">
+                Hyper-personalized workout engineering, real-time biochemical tracking models, and elite operational athletic coaching.
+            </p>
+            <div class="flex space-x-4">
+                <button onclick="launchApp()" class="px-8 py-4 rounded-xl bg-brand-emerald text-black font-bold tracking-wide shadow-lg glow hover:bg-brand-accent transition text-sm">Open Workspace</button>
+                <a href="#pricing" class="px-8 py-4 rounded-xl glass border border-white/10 text-white font-medium hover:bg-white/5 transition text-sm">View Pricing</a>
+            </div>
+        </header>
+
+        <!-- Pricing Tiers Section -->
+        <section id="pricing" class="py-20 px-6 max-w-5xl mx-auto w-full">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold">Simple, Scalable Tiers</h2>
+                <p class="text-neutral-400 text-sm mt-2">Unlock custom algorithmic coaching engines built for your lifestyle.</p>
+            </div>
+            <div class="grid md:grid-cols-3 gap-6">
+                <!-- Base Tier -->
+                <div class="glass p-6 rounded-xl border border-white/5 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold">Base Plan</h3>
+                        <div class="text-3xl font-extrabold my-4">₹0</div>
+                        <ul class="text-xs text-neutral-400 space-y-2 mb-6">
+                            <li>• Standard Workout Logger</li>
+                            <li>• Generalized macro formulas</li>
+                            <li>• Standard system metrics</li>
+                        </ul>
+                    </div>
+                    <button onclick="launchApp()" class="w-full py-2.5 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold hover:bg-white/10 transition mt-4">Launch Free Tier</button>
+                </div>
+                <!-- Pro Tier -->
+                <div class="glass p-6 rounded-xl border-2 border-brand-emerald relative glow flex flex-col justify-between">
+                    <span class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-brand-emerald text-black text-[10px] font-black uppercase tracking-widest">Popular</span>
+                    <div>
+                        <h3 class="text-lg font-bold">BodyFit Pro</h3>
+                        <div class="text-3xl font-extrabold my-4">₹350 <span class="text-xs text-neutral-400">/ month</span></div>
+                        <ul class="text-xs text-neutral-300 space-y-2 mb-6">
+                            <li>• Hyper-personalized AI nutrition engine</li>
+                            <li>• Custom interactive training blueprints</li>
+                            <li>• 24/7 dedicated executive coach modules</li>
+                        </ul>
+                    </div>
+                    <button onclick="openPaymentModal('BodyFit Pro', '₹350 / month')" class="w-full py-2.5 rounded-lg bg-brand-emerald text-black text-xs font-bold shadow-md hover:bg-brand-accent transition mt-4">Acquire Pro</button>
+                </div>
+                <!-- Elite Tier -->
+                <div class="glass p-6 rounded-xl border border-white/5 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold">BodyFit Elite</h3>
+                        <div class="text-3xl font-extrabold my-4">₹1,200 <span class="text-xs text-neutral-400">/ month</span></div>
+                        <ul class="text-xs text-neutral-400 space-y-2 mb-6">
+                            <li>• Predictive metabolic modeling matrices</li>
+                            <li>• Advanced real-time biological telemetry</li>
+                            <li>• Dedicated cloud sandbox execution nodes</li>
+                        </ul>
+                    </div>
+                    <button onclick="openPaymentModal('BodyFit Elite', '₹1,200 / month')" class="w-full py-2.5 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold hover:bg-white/10 transition mt-4">Unlock Elite</button>
+                </div>
+            </div>
+        </section>
+        
+        <footer class="py-8 border-t border-white/5 text-center text-xs text-neutral-600">
+            &copy; 2026 BodyFit Systems Inc. All rights reserved.
+        </footer>
+    </div>
+
+    <!-- ========================================== -->
+    <!--          WORKSPACE MAIN CORE APP VIEW      -->
+    <!-- ========================================== -->
+    <div id="app-view" class="h-screen w-screen hidden-view flex overflow-hidden">
+        <!-- Sidebar Shell navigation mapping -->
+        <aside class="w-20 md:w-64 h-full border-r border-white/5 flex flex-col justify-between p-4 bg-black/50">
+            <div class="space-y-8">
+                <div class="flex items-center justify-between px-2">
+                    <span class="font-bold text-lg tracking-tight hidden md:inline-block cursor-pointer" onclick="goToLanding()">BodyFit</span>
+                    <span id="tier-badge" class="text-[9px] md:text-[10px] bg-neutral-800 px-2 py-0.5 rounded text-neutral-400 mx-auto md:mx-0">Base Plan</span>
+                </div>
+                <nav class="space-y-2 text-xs md:text-sm">
+                    <button onclick="switchWorkspaceTab('chat-tab')" id="btn-chat-tab" class="w-full px-3 py-3 rounded-xl bg-white/5 text-white flex flex-col md:flex-row items-center justify-center md:justify-start md:space-x-3">
+                        <span>💬</span> <span class="hidden md:inline">AI Executive Coach</span>
+                    </button>
+                    <button onclick="switchWorkspaceTab('metrics-tab')" id="btn-metrics-tab" class="w-full px-3 py-3 rounded-xl text-neutral-400 hover:bg-white/5 flex flex-col md:flex-row items-center justify-center md:justify-start md:space-x-3">
+                        <span>📊</span> <span class="hidden md:inline">Telemetry Profiles</span>
+                    </button>
+                    <button onclick="switchWorkspaceTab('settings-tab')" id="btn-settings-tab" class="w-full px-3 py-3 rounded-xl text-brand-accent hover:bg-white/5 flex flex-col md:flex-row items-center justify-center md:justify-start md:space-x-3">
+                        <span>⚙️</span> <span class="hidden md:inline">Platform Admin Controls</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Verification State HUD Loop Display inside Dashboard -->
+            <div id="verification-hud" class="hidden-view bg-amber-950/30 border border-amber-500/20 p-2 md:p-3 rounded-xl mb-4 text-center md:text-left">
+                <div class="text-[10px] md:text-[11px] font-bold text-amber-400 flex items-center justify-center md:justify-start space-x-1">
+                    <span>⏳</span> <span class="hidden md:inline">Verification Processing</span>
+                </div>
+                <button onclick="checkCurrentPaymentStatus()" class="w-full mt-2 py-1 bg-white/5 hover:bg-white/10 text-neutral-300 rounded text-[9px] uppercase tracking-wider font-bold">Check Status</button>
+            </div>
+        </aside>
+
+        <!-- MAIN PLATFORM AREA CONTAINER LAYER -->
+        <main class="flex-1 h-full relative flex flex-col bg-neutral-950">
+            <!-- HEADER TOOLBAR -->
+            <div class="h-14 border-b border-white/5 px-6 flex justify-between items-center text-xs">
+                <div class="text-neutral-400">Environment Node ID: <span class="font-mono text-neutral-200">Localhost_Cluster_Main</span></div>
+                <button onclick="goToLanding()" class="text-neutral-400 hover:text-white transition">Exit Dashboard</button>
+            </div>
+
+            <!-- PANEL 1: CORE CHAT INTERFACE LAYER -->
+            <section id="chat-tab" class="flex-1 flex flex-col h-full overflow-hidden">
+                <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-4 max-w-3xl mx-auto w-full">
+                    <div class="flex space-x-3 items-start max-w-2xl">
+                        <div class="w-6 h-6 rounded bg-brand-emerald text-black flex items-center justify-center font-bold text-xs mt-1">B</div>
+                        <div class="glass-panel px-4 py-3 rounded-2xl text-xs md:text-sm leading-relaxed text-neutral-200">
+                            Welcome to your BodyFit architecture workspace. Select payment tier options from landing menus to mount specialized structural configurations.
+                        </div>
+                    </div>
+                </div>
+                <div class="p-4 border-t border-white/5 bg-neutral-900/40">
+                    <div class="max-w-3xl mx-auto flex space-x-2">
+                        <input type="text" placeholder="Prompt system pipeline..." class="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-xs focus:outline-none focus:border-brand-emerald text-white">
+                        <button class="bg-brand-emerald text-black font-bold px-4 rounded-xl text-xs">Send</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL 2: ATHLETIC TELEMETRY PROFILES (STUB) -->
+            <section id="metrics-tab" class="flex-1 overflow-y-auto p-6 hidden-view max-w-3xl mx-auto w-full space-y-6">
+                <div>
+                    <h2 class="text-xl font-bold tracking-tight">System Telemetry & Matrix Logs</h2>
+                    <p class="text-xs text-neutral-400 mt-1">Historical analytical mapping arrays calculated locally via system sandbox pipelines.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="glass p-4 rounded-xl border border-white/5">
+                        <div class="text-[10px] text-neutral-500 font-bold uppercase tracking-wider">Metabolic Rate Log</div>
+                        <div class="text-xl font-mono mt-1 text-brand-emerald">2,450 kcal</div>
+                    </div>
+                    <div class="glass p-4 rounded-xl border border-white/5">
+                        <div class="<!-- ... -->text-[10px] text-neutral-500 font-bold uppercase tracking-wider">Hydration Metric Indexes</div>
+                        <div class="text-xl font-mono mt-1 text-neutral-300">Optimum (88%)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL 3: SECURE PLATFORM OWNER ADMINISTRATIVE OVERRIDE CONTROL MATRIX -->
+            <section id="settings-tab" class="flex-1 overflow-y-auto p-6 hidden-view max-w-2xl mx-auto w-full space-y-6">
+                <div>
+                    <h1 class="text-xl font-bold text-brand-accent">Platform Owner Control Panel</h1>
+                    <p class="text-xs text-neutral-400 mt-1">Manage manual overrides, token tracking, and validation approvals.</p>
+                </div>
+                
+                <div class="glass-panel p-5 rounded-xl space-y-4">
+                    <h3 class="font-bold text-xs uppercase text-neutral-300 tracking-wider">Incoming Request Verification Matrix</h3>
+                    
+                    <div id="admin-no-requests" class="text-center py-6 border border-white/5 bg-white/[0.01] rounded-xl text-xs text-neutral-500">
+                        No active payment receipts pending manual validation.
+                    </div>
+
+                    <div id="admin-request-card" class="hidden-view p-4 border border-amber-500/30 bg-amber-950/10 rounded-xl flex flex-col space-y-4">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="text-sm font-bold" id="admin-req-tier">Plan: BodyFit Pro</div>
+                                <div class="text-[10px] text-neutral-400 mt-0.5">User Handle: <span class="font-mono text-brand-accent">LocalSessionUser</span></div>
+                            </div>
+                            <span class="text-[10px] bg-amber-500/20 text-amber-400 font-mono font-bold px-2 py-0.5 rounded">PENDING_TRIGGER</span>
+                        </div>
+                        <div class="text-xs text-neutral-300 bg-black/40 p-2.5 rounded border border-white/5">
+                            📌 <span class="text-brand-accent font-semibold">Verification System Log:</span> Photo asset uploaded to browser file memory stack. Confirm validation matching below.
+                        </div>
+                        <div class="flex space-x-2 pt-1">
+                            <button onclick="adminRejectSubscription()" class="flex-1 py-2 rounded-lg bg-red-950/40 text-red-400 border border-red-500/20 text-xs font-semibold hover:bg-red-900/20 transition">Decline & Drop</button>
+                            <button onclick="adminApproveSubscription()" class="flex-1 py-2 rounded-lg bg-brand-emerald text-black text-xs font-bold hover:bg-brand-accent transition">Approve & Activate</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!--          APPLICATION CORE SCRIPT ENGINE    -->
+    <!-- ========================================== -->
+    <script>
+        let appState = {
+            userTier: 'Base Plan',
+            paymentStatus: 'None', // Options: 'None', 'PendingVerification', 'Approved'
+            selectedTargetTier: '',
+            selectedTargetPrice: '',
+            screenshotUploaded: false,
+            savedQrData: null
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedState = localStorage.getItem('bodyfit_premium_state');
+            if (savedState) {
+                appState = JSON.parse(savedState);
+                updateTierUI(appState.userTier);
+                syncHUDState();
+                syncAdminPanel();
+                if(appState.savedQrData) { renderQrFromCache(); }
+            }
+        });
+
+        function saveStateToMemory() {
+            localStorage.setItem('bodyfit_premium_state', JSON.stringify(appState));
+        }
+
+        // Phone Storage Input Parsing Stream Logic
+        function loadQrFromDevice(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    appState.savedQrData = e.target.result;
+                    saveStateToMemory();
+                    renderQrFromCache();
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function renderQrFromCache() {
+            if(appState.savedQrData) {
+                document.getElementById('qr-code-img').src = appState.savedQrData;
+                document.getElementById('qr-setup-container').classList.add('hidden-view');
+                document.getElementById('qr-display-frame').classList.remove('hidden-view');
+            }
+        }
+
+        function openPaymentModal(tierName, priceString) {
+            appState.selectedTargetTier = tierName;
+            appState.selectedTargetPrice = priceString;
+            
+            document.getElementById('modal-tier-title').innerText = `Upgrade to ${tierName}`;
+            document.getElementById('modal-tier-price').innerText = `Amount Due: ${priceString}`;
+            
+            if(appState.paymentStatus === 'PendingVerification') {
+                showModalStep('pending');
+            } else {
+                showModalStep('scan');
+                appState.screenshotUploaded = false;
+                document.getElementById('screenshot-input').value = '';
+                document.getElementById('upload-status-text').innerHTML = `<span class="text-brand-emerald font-semibold block mb-1">📸 Upload Payment Screenshot</span>Tap to select payment verification image`;
+                if(appState.savedQrData) { renderQrFromCache(); }
+            }
+            
+            document.getElementById('payment-modal').classList.remove('hidden-view');
+        }
+
+        function closePaymentModal() {
+            document.getElementById('payment-modal').classList.add('hidden-view');
+        }
+
+        function showModalStep(step) {
+            document.getElementById('payment-step-scan').classList.add('hidden-view');
+            document.getElementById('payment-step-pending').classList.add('hidden-view');
+            document.getElementById('payment-step-success').classList.add('hidden-view');
+            
+            if(step === 'scan') document.getElementById('payment-step-scan').classList.remove('hidden-view');
+            if(step === 'pending') document.getElementById('payment-step-pending').classList.remove('hidden-view');
+            if(step === 'success') document.getElementById('payment-step-success').classList.remove('hidden-view');
+        }
+
+        function handleScreenshotUpload(event) {
+            if(event.target.files.length > 0) {
+                appState.screenshotUploaded = true;
+                document.getElementById('upload-status-text').innerHTML = `<span class="text-brand-accent font-bold block mb-1">✓ Attached</span>Ready for validation verification check.`;
+            }
+        }
+
+        function submitPaymentReceipt() {
+            if(!appState.screenshotUploaded) {
+                alert("Please attach your payment confirmation screenshot file to initiate tracking vectors.");
+                return;
+            }
+            
+            appState.paymentStatus = 'PendingVerification';
+            saveStateToMemory();
+            
+            syncHUDState();
+            syncAdminPanel();
+            showModalStep('pending');
+        }
+
+        function checkCurrentPaymentStatus() {
+            openPaymentModal(appState.selectedTargetTier, appState.selectedTargetPrice);
+        }
+
+        // Platform Administration Layer Processing Rules
+        function syncAdminPanel() {
+            if(appState.paymentStatus === 'PendingVerification') {
+                document.getElementById('admin-no-requests').classList.add('hidden-view');
+                document.getElementById('admin-request-card').classList.remove('hidden-view');
+                document.getElementById('admin-req-tier').innerText = `Plan: ${appState.selectedTargetTier} (${appState.selectedTargetPrice})`;
+            } else {
+                document.getElementById('admin-no-requests').classList.remove('hidden-view');
+                document.getElementById('admin-request-card').classList.add('hidden-view');
+            }
+        }
+
+        function adminApproveSubscription() {
+            appState.userTier = appState.selectedTargetTier;
+            appState.paymentStatus = 'Approved';
+            saveStateToMemory();
+            
+            updateTierUI(appState.userTier);
+            syncHUDState();
+            syncAdminPanel();
+            
+            showModalStep('success');
+            document.getElementById('payment-modal').classList.remove('hidden-view');
+        }
+
+        function adminRejectSubscription() {
+            appState.paymentStatus = 'None';
+            appState.userTier = 'Base Plan';
+            saveStateToMemory();
+            
+            updateTierUI('Base Plan');
+            syncHUDState();
+            syncAdminPanel();
+            
+            alert("Verification ticket declined by administrator assets.");
+            closePaymentModal();
+        }
+
+        function syncHUDState() {
+            if(appState.paymentStatus === 'PendingVerification') {
+                document.getElementById('verification-hud').classList.remove('hidden-view');
+            } else {
+                document.getElementById('verification-hud').classList.add('hidden-view');
+            }
+        }
+
+        function updateTierUI(tier) {
+            document.getElementById('tier-badge').innerText = tier;
+            if(tier !== 'Base Plan') {
+                document.getElementById('tier-badge').className = "text-[10px] bg-brand-emerald text-black font-bold px-2 py-0.5 rounded";
+            } else {
+                document.getElementById('tier-badge').className = "text-[10px] bg-neutral-800 text-neutral-400 px-2 py-0.5 rounded";
+            }
+        }
+
+        function launchApp() {
+            document.getElementById('landing-view').classList.add('hidden-view');
+            document.getElementById('app-view').classList.remove('hidden-view');
+        }
+        function goToLanding() {
+            document.getElementById('app-view').classList.add('hidden-view');
+            document.getElementById('landing-view').classList.remove('hidden-view');
+        }
+        function switchWorkspaceTab(targetTabId) {
+            document.getElementById('chat-tab').classList.add('hidden-view');
+            document.getElementById('metrics-tab').classList.add('hidden-view');
+            document.getElementById('settings-tab').classList.add('hidden-view');
+            document.getElementById(targetTabId).classList.remove('hidden-view');
+            
+            // Clean active state button highlights
+            ['btn-chat-tab', 'btn-metrics-tab', 'btn-settings-tab'].forEach(id => {
+                document.getElementById(id).className = "w-full px-3 py-3 rounded-xl text-neutral-400 hover:bg-white/5 flex flex-col md:flex-row items-center justify-center md:justify-start md:space-x-3";
+            });
+            if(targetTabId === 'settings-tab') {
+                document.getElementById(`btn-${targetTabId}`).className = "w-full px-3 py-3 rounded-xl bg-white/5 text-brand-accent flex flex-col md:flex-row items-center justify-center md:justify-start md:space-x-3";
+            } else {
+                document.getElementById(`btn-${targetTabId}`).className = "w-full px-3 py-3 rounded-xl bg-white/5 text-white flex flex-col md:flex-row items-center justify-center md:justify-start md:space-x-3";
+            }
+        }
+    </script>
+</body>
+</html>
+
